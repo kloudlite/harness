@@ -12,6 +12,12 @@ The status comes first; the body is one sentence. Report it as it is, then take 
 | `409 a workspace named "x" already exists here` (also environment, netgroup) | Reuse it, or pick another name. |
 | `409` `"x" is ambiguous; qualify it as owner/name` | Use the id or `team/name`. |
 | `409 the storage pool is full; retry later or ask an operator` | Tell the user. |
+| `browser`: `STOPPED` | `browser_sandbox` `start`, then repeat the call. |
+| `browser_sandbox` `start`: `RUNNING_LIMIT` | The owner has 3 running: `stop` one you made, else tell the user. |
+| `browser_sandbox` `start`: `NO_CAPACITY` | Retry in a moment. |
+| `browser`: `HUMAN_IN_CONTROL` | A person holds the live view. Wait for Hand back; read the page meanwhile. |
+| `browser`: `STALE_REF` | `snapshot` again and use its refs. |
+| `mcp_server`: `422 SECRET_IN_URL` / `422 UNDECLARED_VAR` | Put the secret in a header or var; declare the var in `vars`. |
 | `409 a snapshot is already being cut for this workspace` | Wait, read the volume (`volume` `get`), do not repeat. |
 | `409 this snapshot is the base of …` / `… is where … stands now (its latest push)` | A live workspace or environment was built from it or last pushed it. Delete that workspace first (after its own snapshot), or keep the commit. |
 | `409 snapshot {N} is tagged {t}; move or delete the tag first` | A tagged snapshot is kept. Keep it, or `volume` `untag` it first when nobody starts from that tag any more; never untag `base` to delete its snapshot. |

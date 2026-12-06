@@ -4,8 +4,8 @@
 // The set is the laptop door's (`mcpTools` in the removed in-process backend) without its
 // backend-bound tools (status, task, delegate): every platform tool aimed by `workspace`/`env`,
 // every pod tool aimed by `workspace`, and `read`/`write` that also take a
-// `scratch:` path. Pod schemas are the offline fallback (no workspace to sample), as `anyPodTools()` builds them.
-import { anyPodTools, platformTools, webFetch, webSearch, type ToolDef } from "../packages/tools/src/index.ts";
+// `scratch:` path, and the tools only the runtime implements (`servedTools`). Pod schemas are the offline fallback (no workspace to sample), as `anyPodTools()` builds them.
+import { anyPodTools, platformTools, servedTools, webFetch, webSearch, type ToolDef } from "../packages/tools/src/index.ts";
 
 const pod = await anyPodTools();
 const withScratch = (t: ToolDef): ToolDef => {
@@ -17,5 +17,6 @@ const tools: ToolDef[] = [
   webSearch,
   ...pod.map((t) => (t.name === "read" || t.name === "write" ? withScratch(t) : t)),
   ...platformTools("all"),
+  ...servedTools,
 ];
 console.log(JSON.stringify(tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })), null, 2));

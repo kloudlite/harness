@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { anyPodTools, platformTools, webFetch, webSearch } from "../packages/tools/src/index.ts";
+import { anyPodTools, platformTools, servedTools, webFetch, webSearch } from "../packages/tools/src/index.ts";
 
 // served by the laptop door itself (mcp.rs), not by the runtime
 const DOOR: string[] = [];
@@ -9,7 +9,8 @@ const DOOR: string[] = [];
 const NOT_FOR_SKILLS = ["task"];
 test("references/tools.md lists exactly the served tools, and no other", async () => {
   // what the runtime serves (scripts/dump-schemas.ts), plus the tools it implements itself
-  const tools = [webFetch, webSearch, ...(await anyPodTools()), ...platformTools("all")];
+  const platform = [...platformTools("all"), ...servedTools];
+  const tools = [webFetch, webSearch, ...(await anyPodTools()), ...platform];
   const served = new Set([...tools.map((t) => t.name), ...DOOR, "status", "task"]);
   const doc = readFileSync(join(import.meta.dir, "kode/references/tools.md"), "utf8");
   const named = new Set<string>();
@@ -20,7 +21,7 @@ test("references/tools.md lists exactly the served tools, and no other", async (
     if (!l.startsWith("| `") || l.startsWith("| ---")) continue;
     const cols = l.split("|");
     const args = [...(cols[2] ?? "").matchAll(/`([a-z_]+)(\?)?`/g)].map((m) => ({ name: m[1]!, optional: !!m[2] }));
-    const row = [...cols[1]!.matchAll(/`([a-z_]+)`/g)].map((m) => platformTools("all").find((x) => x.name === m[1])).filter((t) => t !== undefined);
+    const row = [...cols[1]!.matchAll(/`([a-z_]+)`/g)].map((m) => platform.find((x) => x.name === m[1])).filter((t) => t !== undefined);
     if (!row.length) continue;
     const props = row.flatMap((t) => Object.keys((t!.inputSchema as any)?.properties ?? {})).filter((k) => k !== "because");
     for (const a of args) expect(props.includes(a.name) ? a.name : `${row[0]!.name}: tools.md lists \`${a.name}\`, the schema has ${props.join(", ")}`).toBe(a.name);

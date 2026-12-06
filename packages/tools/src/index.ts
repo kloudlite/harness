@@ -47,3 +47,4 @@ export { ensureRunning } from "./ensure.ts";
 export { checkArgs, guarded } from "./args.ts";
 export { resource, type Action } from "./actions.ts";
 export { INSTRUCTIONS } from "./instructions.ts";
+export { servedTools } from "./served.ts";

@@ -1,0 +1,1118 @@
+[
+  {
+    "name": "static_sandbox",
+    "description": "Static sandboxes: files only, no VM, each with its own size cap, kept apart from any workspace and read and written over the file API. Actions: list, get, create (`sandbox` is the new name, `size_gb` its cap), delete, resize, share (with a `team`, `mode` read or write), unshare, snapshot, restore (in place, from a snapshot), clone (a new sandbox `to`), and on its files: ls, stat, cat (a small text file), put (write text `content`), mkdir, move (`path` to `to`), rm.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "list",
+            "get",
+            "create",
+            "delete",
+            "resize",
+            "share",
+            "unshare",
+            "snapshot",
+            "restore",
+            "clone",
+            "ls",
+            "stat",
+            "cat",
+            "put",
+            "mkdir",
+            "move",
+            "rm"
+          ]
+        },
+        "team": {
+          "type": "string",
+          "description": "Only this team's (list); the team that owns the new sandbox, absent yours (create, clone); the team a share is for (share, unshare)."
+        },
+        "sandbox": {
+          "type": "string",
+          "description": "The static sandbox: its id or its name (get, delete, resize, share, unshare, snapshot, restore, clone, ls, stat, cat, put, mkdir, move, rm); the new sandbox's name (create)."
+        },
+        "owner": {
+          "type": "string",
+          "description": "The team whose sandbox a name means; absent, your own (get, delete, resize, share, unshare, snapshot, restore, clone, ls, stat, cat, put, mkdir, move, rm)."
+        },
+        "size_gb": {
+          "type": "integer",
+          "description": "The size cap in GiB, charged to your disk quota; a shrink below what it holds is refused (create, resize, clone)."
+        },
+        "from": {
+          "type": "string",
+          "description": "A snapshot: `team/name@ref` to start from (create); its number, a tag or a snapshot id (restore, clone)."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the sandbox holds and what it is for (create)."
+        },
+        "labels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Up to 8 short labels for finding it (lowercase letters, digits, hyphens) (create)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "read",
+            "write"
+          ],
+          "description": "What the share grants: `read`, or `write` which includes read (share)."
+        },
+        "message": {
+          "type": "string",
+          "description": "What this snapshot holds and why, in a few words (snapshot)."
+        },
+        "tag": {
+          "type": "string",
+          "description": "Put this tag on the new snapshot, moved from wherever it was (snapshot)."
+        },
+        "to": {
+          "type": "string",
+          "description": "The new sandbox's name (clone); the destination path in the same sandbox (move)."
+        },
+        "path": {
+          "type": "string",
+          "description": "A path in the sandbox, `/` its root (ls, stat, cat, put, mkdir, move, rm)."
+        },
+        "cursor": {
+          "type": "string",
+          "description": "The `next_cursor` of the previous page (ls)."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Most entries in one page, at most 1000 (ls)."
+        },
+        "content": {
+          "type": "string",
+          "description": "The text the file gets, replacing what it held (put)."
+        },
+        "parents": {
+          "type": "boolean",
+          "description": "Make the missing parent directories too (put, mkdir)."
+        },
+        "overwrite": {
+          "type": "boolean",
+          "description": "Replace what is at `to` (move)."
+        },
+        "recursive": {
+          "type": "boolean",
+          "description": "Remove a directory with everything in it (rm)."
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
+    "name": "mcp_server",
+    "description": "Registered remote MCP servers (Streamable HTTP), yours or a team's, that code boxes attach by reference. URL and header values are templates: `${{ vars.NAME }}` for a declared variable, `${{ secrets.NAME }}` for one of the using owner's secrets (header and variable values only, never the URL); nothing is resolved until a call. Actions: list, get, add (`server` is the new name), edit, remove, check (connect with the defaults and record the result), tools (the live tool list, with the defaults or `via` an attachment).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "list",
+            "get",
+            "add",
+            "edit",
+            "remove",
+            "check",
+            "tools"
+          ]
+        },
+        "team": {
+          "type": "string",
+          "description": "Only this team's servers (list); the team that owns the new server, absent yours; a team server needs a team admin (add)."
+        },
+        "server": {
+          "type": "string",
+          "description": "The server: its id or its name (get, edit, remove, check, tools); the new server's name, lowercase letters, digits and _ (add)."
+        },
+        "owner": {
+          "type": "string",
+          "description": "The team whose server a name means; absent, your own (get, edit, remove, check, tools)."
+        },
+        "description": {
+          "type": "string",
+          "description": "What the server is for (add, edit)."
+        },
+        "url": {
+          "type": "string",
+          "description": "The server's Streamable HTTP endpoint, https://; may use `${{ vars.NAME }}` but never a secret (add, edit)."
+        },
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Header name to value template, e.g. {\"Authorization\": \"Bearer ${{ secrets.TOKEN }}\"} (add, edit)."
+        },
+        "vars": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "default": {
+                "type": "string"
+              },
+              "secret": {
+                "type": "boolean"
+              },
+              "description": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          "description": "Declared variables: NAME in capitals, an optional default (secret placeholders only), `secret` for one every value must take from a secret (add, edit: replaces the list)."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Allow-list of tool names; empty, all the server offers (add, edit)."
+        },
+        "protocol_version": {
+          "type": "string",
+          "description": "Pin one MCP protocol version; absent, negotiated (add, edit)."
+        },
+        "via": {
+          "type": "string",
+          "description": "`{code box id}/{alias}`: list the tools with that attachment's variables and its box owner's secrets (tools)."
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
+    "name": "code_box",
+    "description": "Code boxes: a JavaScript runtime (no Node, no npm) whose names saved with `save` and files written with `fs` outlive each cell, with MCP servers attached by alias (`mcp.call`), Kode's own tools as `kode` by default. Run code with `run`: one cell, its answer `{cell, status: ok | error | timeout | interrupted, result, error, logs, calls, saved, files, ms}`. A box is yours or a team's; its members may run cells, only the owner or a team admin changes attachments or deletes it. Actions: create, list, get, delete, resize, run, state (saved names, or one value with `name`), ledger, checkpoint, snapshot, restore, clone, attach, detach, mcp (attachments and their last checks), check (one attachment now). Move files in or out with `transfer`.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "list",
+            "get",
+            "delete",
+            "resize",
+            "run",
+            "state",
+            "ledger",
+            "checkpoint",
+            "snapshot",
+            "restore",
+            "clone",
+            "attach",
+            "detach",
+            "mcp",
+            "check"
+          ]
+        },
+        "box": {
+          "type": "string",
+          "description": "The code box: its id or its name; for create, the new box's name."
+        },
+        "owner": {
+          "type": "string",
+          "description": "The team whose box a name means; absent, your own."
+        },
+        "team": {
+          "type": "string",
+          "description": "Only this team's boxes (list); the team that owns the new box, absent yours (create, clone)."
+        },
+        "size_gb": {
+          "type": "integer",
+          "description": "Size cap of the box's files in GiB (create: required unless `from`; resize; clone: default the source's)."
+        },
+        "memory_mb": {
+          "type": "integer",
+          "description": "Memory cap of the box's engine in MiB, at most 512 (create)."
+        },
+        "cell_timeout_ms": {
+          "type": "integer",
+          "description": "CPU time one cell may take, at most 300000 (create)."
+        },
+        "from": {
+          "type": "string",
+          "description": "Start as a copy: `box@snapshot`, or `box` for its newest snapshot (create); the snapshot to restore or clone: its number, a tag or a snapshot id (restore, clone)."
+        },
+        "attach_kode": {
+          "type": "boolean",
+          "description": "Attach Kode's own tools as `kode`; default true (create)."
+        },
+        "mcp": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "server": {
+                "type": "string"
+              },
+              "as": {
+                "type": "string"
+              },
+              "vars": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "tools": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "server"
+            ]
+          },
+          "description": "Attachments to start with: `server` is the MCP server's id (create)."
+        },
+        "code": {
+          "type": "string",
+          "description": "The JavaScript of one cell; the value of its last expression is the result (run)."
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "description": "CPU time this cell may take; default the box's (run)."
+        },
+        "name": {
+          "type": "string",
+          "description": "One saved name: show its value (state)."
+        },
+        "since": {
+          "type": "integer",
+          "description": "Only ledger entries after this cell (ledger)."
+        },
+        "message": {
+          "type": "string",
+          "description": "What the snapshot holds and why (snapshot)."
+        },
+        "tag": {
+          "type": "string",
+          "description": "Put this tag on the new snapshot (snapshot)."
+        },
+        "to": {
+          "type": "string",
+          "description": "The new box's name (clone)."
+        },
+        "server": {
+          "type": "string",
+          "description": "The MCP server: its id or its name, looked up in the box's owner; `kode` is the built-in (attach)."
+        },
+        "as": {
+          "type": "string",
+          "description": "The alias the box's code calls the server by; default the server's name (attach, detach, check)."
+        },
+        "vars": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Overrides of the server's declared variables; values may hold `${{ secrets.NAME }}` (attach)."
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Narrow the server's allow-list to these tools (attach)."
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
+    "name": "browser_sandbox",
+    "description": "Browser sandboxes: a persistent cloud browser each (cookies, logins and local storage persist, kept in its own volume), driven with `browser`, watched and taken over by a person in a live view. A sandbox's browser runs only after `start` (or a create that leaves it running) and stops by itself after `idle_stop_minutes` unused; `browser` on a stopped sandbox answers code STOPPED, and at most 3 run per owner. Actions: create (`name`, `size_gb`; optional `locale`, `timezone`, `viewport` {width, height}, `limits` {tabs, memory_mb}, `from` as `sandbox@snapshot`, `running` false to create it stopped, `idle_stop_minutes`), list, get, start, stop, set (`idle_stop_minutes`), delete, resize, snapshot (needs `message`), snapshots, restore (`from`), control (`mode` `take` stops the agent's actions so a person can drive, `release` hands it back). Files a page downloads are fetched with `transfer` (a `browser_sandbox` end). Users must follow the terms of the sites they automate.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "list",
+            "get",
+            "start",
+            "stop",
+            "set",
+            "delete",
+            "resize",
+            "snapshot",
+            "snapshots",
+            "restore",
+            "control"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "description": "The new sandbox's name (create)."
+        },
+        "sandbox": {
+          "type": "string",
+          "description": "The browser sandbox: its id or its name (get, start, stop, set, delete, resize, snapshot, snapshots, restore, control)."
+        },
+        "owner": {
+          "type": "string",
+          "description": "The team whose sandbox a name means; absent, your own."
+        },
+        "team": {
+          "type": "string",
+          "description": "Only this team's sandboxes (list); the team that owns the new sandbox, absent yours (create)."
+        },
+        "size_gb": {
+          "type": "integer",
+          "description": "Size cap of the sandbox's volume in GiB (create, resize)."
+        },
+        "locale": {
+          "type": "string",
+          "description": "Browser locale such as `en-GB` (create)."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA timezone such as `Europe/Berlin` (create)."
+        },
+        "viewport": {
+          "type": "object",
+          "description": "Page size in CSS px (create).",
+          "properties": {
+            "width": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "description": "Caps (create).",
+          "properties": {
+            "tabs": {
+              "type": "integer",
+              "description": "Open tabs at most."
+            },
+            "memory_mb": {
+              "type": "integer",
+              "description": "Browser memory in MiB."
+            }
+          }
+        },
+        "from": {
+          "type": "string",
+          "description": "Start as a copy: `sandbox@snapshot`, or `sandbox` for its newest snapshot (create); the snapshot to restore: its number, a tag or a snapshot id (restore)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Say what this snapshot holds and why (snapshot)."
+        },
+        "tag": {
+          "type": "string",
+          "description": "A tag for the snapshot (snapshot)."
+        },
+        "running": {
+          "type": "boolean",
+          "description": "Start the browser right away; false creates the sandbox stopped, default true (create)."
+        },
+        "idle_stop_minutes": {
+          "type": "integer",
+          "description": "Stop the browser after this many idle minutes; 0 never, default 30, at most 1440 (create, set)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "take",
+            "release"
+          ],
+          "description": "`take` or `release` (control)."
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
+    "name": "browser",
+    "description": "Drive a persistent cloud browser (a browser sandbox): cookies and logins persist between calls and sessions. `action` is one of open, navigate, snapshot, click, hover, type, press, select, scroll, upload, eval, screenshot, wait, tabs, close_tab, back, forward, downloads, ask_human. Take a `snapshot` first: it lists the page's interactive elements each with a `ref`, and refs come from the latest `snapshot` (a stale ref answers STALE_REF: snapshot again). When a person has control, actions answer HUMAN_IN_CONTROL: wait, or `ask_human`. Use `ask_human` for captchas and 2FA a person must solve in the live view; do not try to solve them. Users must follow the terms of the sites they automate. Name the sandbox with `sandbox` (create one with `browser_sandbox`).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Action",
+      "description": "One action call: `{\"action\": \"click\", \"ref\": \"e3\"}`. Its JSON schema is [`args_schema`].",
+      "oneOf": [
+        {
+          "description": "Open a new tab (optionally at a URL) and make it the active tab.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "open"
+            }
+          },
+          "$ref": "#/$defs/OpenArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "Go to a URL in a tab; waits for the load event (bounded).",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "navigate"
+            }
+          },
+          "$ref": "#/$defs/NavigateArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "The accessibility tree pruned to interactive and text nodes, each interactive node with a ref.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "snapshot"
+            }
+          },
+          "$ref": "#/$defs/TabArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "click"
+            }
+          },
+          "$ref": "#/$defs/RefArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "hover"
+            }
+          },
+          "$ref": "#/$defs/RefArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "Focus the node and type text; `submit` presses Enter after.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "type"
+            }
+          },
+          "$ref": "#/$defs/TypeArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "Press one key (`Enter`, `Tab`, `Escape`, `ArrowDown`, ... or one character) in the focused element.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "press"
+            }
+          },
+          "$ref": "#/$defs/PressArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "Choose a `<select>` option by value or visible label.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "select"
+            }
+          },
+          "$ref": "#/$defs/SelectArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "Scroll a node into view, or the page by `dy` CSS px.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "scroll"
+            }
+          },
+          "$ref": "#/$defs/ScrollArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "Put a file from the sandbox's files area into a file input.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "upload"
+            }
+          },
+          "$ref": "#/$defs/UploadArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "Evaluate JavaScript in the page's main world; the result as JSON (bounded).",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "eval"
+            }
+          },
+          "$ref": "#/$defs/EvalArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "screenshot"
+            }
+          },
+          "$ref": "#/$defs/ScreenshotArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "wait"
+            }
+          },
+          "$ref": "#/$defs/WaitArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "tabs"
+            }
+          },
+          "$ref": "#/$defs/NoArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "close_tab"
+            }
+          },
+          "$ref": "#/$defs/TabArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "back"
+            }
+          },
+          "$ref": "#/$defs/TabArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "forward"
+            }
+          },
+          "$ref": "#/$defs/TabArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "The files in the sandbox's downloads directory.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "downloads"
+            }
+          },
+          "$ref": "#/$defs/NoArgs",
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "description": "Ask a person to take over (captcha, 2FA, login).",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "ask_human"
+            }
+          },
+          "$ref": "#/$defs/AskHumanArgs",
+          "required": [
+            "action"
+          ]
+        }
+      ],
+      "$defs": {
+        "OpenArgs": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          }
+        },
+        "NavigateArgs": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "type": "string"
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "url"
+          ]
+        },
+        "TabArgs": {
+          "type": "object",
+          "properties": {
+            "tab": {
+              "description": "A tab id from `tabs`; the active tab when absent.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          }
+        },
+        "RefArgs": {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "description": "A ref from the latest snapshot (`e12`).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ref"
+          ]
+        },
+        "TypeArgs": {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "submit": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "ref",
+            "text"
+          ]
+        },
+        "PressArgs": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "key"
+          ]
+        },
+        "SelectArgs": {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "type": "string"
+            },
+            "value": {
+              "description": "An option's value or its visible label.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ref",
+            "value"
+          ]
+        },
+        "ScrollArgs": {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "description": "Scroll this node into view.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "dy": {
+              "description": "Or scroll the page by this many CSS px (positive is down).",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64",
+              "default": null
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          }
+        },
+        "UploadArgs": {
+          "type": "object",
+          "properties": {
+            "ref": {
+              "type": "string"
+            },
+            "path": {
+              "description": "A path inside the sandbox's files area, relative to it or absolute.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "ref",
+            "path"
+          ]
+        },
+        "EvalArgs": {
+          "type": "object",
+          "properties": {
+            "js": {
+              "type": "string"
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "js"
+          ]
+        },
+        "ImageFormat": {
+          "type": "string",
+          "enum": [
+            "png",
+            "jpeg"
+          ]
+        },
+        "ScreenshotArgs": {
+          "type": "object",
+          "properties": {
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "full": {
+              "description": "The whole page, not just the viewport.",
+              "type": "boolean",
+              "default": false
+            },
+            "format": {
+              "description": "`png` (default) or `jpeg`.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ImageFormat"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          }
+        },
+        "WaitFor": {
+          "oneOf": [
+            {
+              "description": "`value` appears in the page's text.",
+              "type": "string",
+              "const": "text"
+            },
+            {
+              "description": "The node `value` (a ref) is visible.",
+              "type": "string",
+              "const": "ref"
+            },
+            {
+              "description": "The URL contains `value`.",
+              "type": "string",
+              "const": "url"
+            },
+            {
+              "description": "No request in flight for a short quiet period.",
+              "type": "string",
+              "const": "idle"
+            }
+          ]
+        },
+        "WaitArgs": {
+          "type": "object",
+          "properties": {
+            "for": {
+              "$ref": "#/$defs/WaitFor"
+            },
+            "value": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "timeout_ms": {
+              "description": "Defaults to 10 s, at most 120 s.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0,
+              "default": null
+            },
+            "tab": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "for"
+          ]
+        },
+        "NoArgs": {
+          "type": "object"
+        },
+        "AskHumanArgs": {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "wait_secs": {
+              "description": "How long to wait for a person to take over and hand back; defaults to 5 min, at most 30.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint64",
+              "minimum": 0,
+              "default": null
+            }
+          },
+          "required": [
+            "reason"
+          ]
+        }
+      },
+      "properties": {
+        "sandbox": {
+          "type": "string",
+          "description": "The browser sandbox: its id or its name."
+        },
+        "owner": {
+          "type": "string",
+          "description": "The team whose sandbox a name means; absent, your own."
+        }
+      },
+      "required": [
+        "sandbox"
+      ]
+    }
+  },
+  {
+    "name": "transfer",
+    "description": "Copy one file (at most 200 MB, any bytes) between your workspaces, static sandboxes, code boxes and browser sandboxes (their downloads area), in any pair, or to another path of the same one. The bytes go between the two ends and never through you. The destination appears whole or not at all, and is refused when it exists unless `overwrite` is true.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "object",
+          "description": "One end: exactly one of `workspace`, `static_sandbox`, `code_box` or `browser_sandbox`, and `path`.",
+          "properties": {
+            "workspace": {
+              "type": "string",
+              "description": "The workspace id or name; `path` is relative to its working directory."
+            },
+            "static_sandbox": {
+              "type": "string",
+              "description": "The static sandbox id or name; `path` is inside it."
+            },
+            "code_box": {
+              "type": "string",
+              "description": "The code box id or name; `path` is relative to its files."
+            },
+            "browser_sandbox": {
+              "type": "string",
+              "description": "The browser sandbox id or name; `path` is inside its downloads area."
+            },
+            "owner": {
+              "type": "string",
+              "description": "The team whose static sandbox, code box or browser sandbox a name means; absent, your own."
+            },
+            "path": {
+              "type": "string",
+              "description": "The file."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        },
+        "to": {
+          "type": "object",
+          "description": "One end: exactly one of `workspace`, `static_sandbox`, `code_box` or `browser_sandbox`, and `path`.",
+          "properties": {
+            "workspace": {
+              "type": "string",
+              "description": "The workspace id or name; `path` is relative to its working directory."
+            },
+            "static_sandbox": {
+              "type": "string",
+              "description": "The static sandbox id or name; `path` is inside it."
+            },
+            "code_box": {
+              "type": "string",
+              "description": "The code box id or name; `path` is relative to its files."
+            },
+            "browser_sandbox": {
+              "type": "string",
+              "description": "The browser sandbox id or name; `path` is inside its downloads area."
+            },
+            "owner": {
+              "type": "string",
+              "description": "The team whose static sandbox, code box or browser sandbox a name means; absent, your own."
+            },
+            "path": {
+              "type": "string",
+              "description": "The file."
+            }
+          },
+          "required": [
+            "path"
+          ]
+        },
+        "overwrite": {
+          "type": "boolean",
+          "description": "Replace the destination when it exists."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    }
+  }
+]
