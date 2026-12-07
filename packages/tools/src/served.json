@@ -459,6 +459,88 @@
     }
   },
   {
+    "name": "tool_box",
+    "description": "Tool boxes: one engine program with state that is expensive to rebuild (the `forma` kind: a 3D modeling kernel, its scene, and the files it writes), each in its own VM with its own encrypted disk. The engine's state comes back after a stop (its journal is replayed on start). A box runs only after `start` (or a create that leaves it running) and stops by itself after `idle_stop_minutes` unused; `act` on a stopped box answers code STOPPED. Call `describe` first for the kind's actions and their input schemas, then `act` with `name` and `args`; an action that renders answers with its PNG images. Only the box's agent sends actions that write (another gets NOT_CONTROLLER). Actions: kinds (the kinds and their actions), create (`box` as the name, `kind`; optional `class`, `size_gb`, `running` false to create it stopped, `idle_stop_minutes`), list, get, start, stop, delete, describe, act, history (recent actions), snapshot (needs `message`), restore (`from`, the box stopped), clone (`to`; `from` a snapshot, default the newest). Move files in or out of the box's files with `transfer` (a `tool_box` end).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "kinds",
+            "create",
+            "list",
+            "get",
+            "start",
+            "stop",
+            "delete",
+            "describe",
+            "act",
+            "history",
+            "snapshot",
+            "restore",
+            "clone"
+          ]
+        },
+        "box": {
+          "type": "string",
+          "description": "The tool box: its id or its name; for create, the new box's name."
+        },
+        "owner": {
+          "type": "string",
+          "description": "The team whose box a name means; absent, your own."
+        },
+        "team": {
+          "type": "string",
+          "description": "Only this team's boxes (list); the team that owns the new box, absent yours (create, clone)."
+        },
+        "kind": {
+          "type": "string",
+          "description": "The kind, e.g. `forma` (create; list: only this kind)."
+        },
+        "class": {
+          "type": "string",
+          "description": "The VM size class; default the kind's first (create)."
+        },
+        "size_gb": {
+          "type": "integer",
+          "description": "Size of the box's disk in GiB (create)."
+        },
+        "running": {
+          "type": "boolean",
+          "description": "Start the box's VM now; default true (create)."
+        },
+        "idle_stop_minutes": {
+          "type": "integer",
+          "description": "Stop the box after this many minutes without an action (create)."
+        },
+        "name": {
+          "type": "string",
+          "description": "The kind's action to run, as `describe` lists it (act)."
+        },
+        "args": {
+          "type": "object",
+          "description": "The action's input, matching its schema from `describe` (act)."
+        },
+        "message": {
+          "type": "string",
+          "description": "What the snapshot holds and why (snapshot)."
+        },
+        "from": {
+          "type": "string",
+          "description": "The snapshot: its version number or id (restore; clone, default the newest)."
+        },
+        "to": {
+          "type": "string",
+          "description": "The new box's name (clone)."
+        }
+      },
+      "required": [
+        "action"
+      ]
+    }
+  },
+  {
     "name": "browser",
     "description": "Drive a persistent cloud browser (a browser sandbox): cookies and logins persist between calls and sessions. `action` is one of open, navigate, snapshot, click, hover, type, press, select, scroll, upload, eval, screenshot, wait, tabs, close_tab, back, forward, downloads, ask_human. Take a `snapshot` first: it lists the page's interactive elements each with a `ref`, and refs come from the latest `snapshot` (a stale ref answers STALE_REF: snapshot again). When a person has control, actions answer HUMAN_IN_CONTROL: wait, or `ask_human`. Use `ask_human` for captchas and 2FA a person must solve in the live view; do not try to solve them. Users must follow the terms of the sites they automate. Name the sandbox with `sandbox` (create one with `browser_sandbox`).",
     "inputSchema": {
@@ -1034,13 +1116,13 @@
   },
   {
     "name": "transfer",
-    "description": "Copy one file (at most 200 MB, any bytes) between your workspaces, static sandboxes, code boxes and browser sandboxes (their downloads area), in any pair, or to another path of the same one. The bytes go between the two ends and never through you. The destination appears whole or not at all, and is refused when it exists unless `overwrite` is true.",
+    "description": "Copy one file (at most 200 MB, any bytes) between your workspaces, static sandboxes, code boxes, browser sandboxes (their downloads area) and tool boxes (their files; the box running), in any pair, or to another path of the same one. The bytes go between the two ends and never through you. The destination appears whole or not at all, and is refused when it exists unless `overwrite` is true.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "from": {
           "type": "object",
-          "description": "One end: exactly one of `workspace`, `static_sandbox`, `code_box` or `browser_sandbox`, and `path`.",
+          "description": "One end: exactly one of `workspace`, `static_sandbox`, `code_box`, `browser_sandbox` or `tool_box`, and `path`.",
           "properties": {
             "workspace": {
               "type": "string",
@@ -1060,7 +1142,11 @@
             },
             "owner": {
               "type": "string",
-              "description": "The team whose static sandbox, code box or browser sandbox a name means; absent, your own."
+              "description": "The team whose static sandbox, code box, browser sandbox or tool box a name means; absent, your own."
+            },
+            "tool_box": {
+              "type": "string",
+              "description": "The tool box id or name; `path` is relative to its files. The box must be running."
             },
             "path": {
               "type": "string",
@@ -1073,7 +1159,7 @@
         },
         "to": {
           "type": "object",
-          "description": "One end: exactly one of `workspace`, `static_sandbox`, `code_box` or `browser_sandbox`, and `path`.",
+          "description": "One end: exactly one of `workspace`, `static_sandbox`, `code_box`, `browser_sandbox` or `tool_box`, and `path`.",
           "properties": {
             "workspace": {
               "type": "string",
@@ -1093,7 +1179,11 @@
             },
             "owner": {
               "type": "string",
-              "description": "The team whose static sandbox, code box or browser sandbox a name means; absent, your own."
+              "description": "The team whose static sandbox, code box, browser sandbox or tool box a name means; absent, your own."
+            },
+            "tool_box": {
+              "type": "string",
+              "description": "The tool box id or name; `path` is relative to its files. The box must be running."
             },
             "path": {
               "type": "string",
