@@ -261,15 +261,13 @@ test("process and watch fold the pod's per-verb tools; patch and process_close_s
   expect(log.at(-1)!.url).toBe("http://10.0.0.5:7788/tools/watch_poll");
 });
 
-test("exec takes notify, keeps it per process id and does not forward it; container_build maps a missing registry", async () => {
+test("exec takes notify, keeps it per process id and does not forward it", async () => {
   const bodies: any[] = [];
-  let stderr = "";
   handler = (u, init) => {
     if (u.endsWith("/v1/workspaces/w1/tools")) return j({ address: "10.0.0.5:7788" });
-    if (u.endsWith("/tools")) return j({ tools: [{ name: "exec", schema: { type: "object", properties: { cmd: {} } } }, { name: "container_build", schema: { type: "object" } }] });
-    if (u.endsWith("/v1/connectors")) return j([{ name: "hub", kind: "registry" }, { name: "gh", kind: "git" }]);
+    if (u.endsWith("/tools")) return j({ tools: [{ name: "exec", schema: { type: "object", properties: { cmd: {} } } }] });
     bodies.push(JSON.parse(init.body));
-    return u.endsWith("/tools/exec") ? j({ id: "p7" }) : j({ exit_code: 1, stderr });
+    return u.endsWith("/tools/exec") ? j({ id: "p7" }) : j({ exit_code: 0 });
   };
   const t = await podTools("w1");
   const exec = t.find((x) => x.name === "exec")!;
@@ -277,11 +275,6 @@ test("exec takes notify, keeps it per process id and does not forward it; contai
   await exec.run({ cmd: "sleep 3", detach: true, notify: "always" });
   expect(bodies[0]).toEqual({ cmd: "sleep 3", detach: true });
   expect(processNotify.get("w1/p7")).toBe("always");
-  const build = t.find((x) => x.name === "container_build")!;
-  stderr = "kl: no registry is configured";
-  expect(JSON.parse((await build.run({}).catch((e) => e)).message)).toEqual({ error: "no_registry", hint: "connect one in the console under Connectors", registries: ["hub"] });
-  stderr = "kl: no registry named nope; connected: hub";
-  expect(JSON.parse((await build.run({}).catch((e) => e)).message)).toEqual({ error: "unknown_registry", registry: "nope", registries: ["hub"] });
 });
 
 test("a workspace spelled by name is keyed by its id; a detached exec defaults to on_failure; a killed process goes quiet", async () => {

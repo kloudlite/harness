@@ -7,7 +7,7 @@ import { api, apiJson, seg } from "./platform.ts";
 import { resource, type Action } from "./actions.ts";
 import { ensureRunning } from "./ensure.ts";
 
-export const POD_TOOLS = ["read", "write", "edit", "glob", "grep", "exec", "process", "watch", "container_build", "container_push", "test", "wait"];
+export const POD_TOOLS = ["read", "write", "edit", "glob", "grep", "exec", "process", "watch", "test", "wait"];
 
 /** The tools the pod serves one per verb, folded here into one tool per resource: `{action}` -> the pod's own tool.
  * The pod keeps `patch` and `process_close_stdin` for its HTTP users; `close_stdin` stays an action, `patch` is not forwarded. */
@@ -18,26 +18,6 @@ const FOLDED: Record<string, { description: string; pod: Record<string, string> 
 
 type Addr = { address: string; token?: string };
 type Listed = { name: string; description?: string; schema?: Record<string, unknown> };
-
-/** Names of the owner's registry connectors (`connector_list`'s call); empty when the listing fails. */
-async function registryNames(): Promise<string[]> {
-  try {
-    const j: any = JSON.parse(await api("GET", "/v1/connectors"));
-    const rows: any[] = Array.isArray(j) ? j : j?.connectors ?? [];
-    return rows.filter((c) => c?.kind === "registry").map((c) => String(c.name ?? c.connector));
-  } catch {
-    return [];
-  }
-}
-
-/** `kd` prints these two sentences (bins/kd/src/registries.rs); the model gets a shape it can act on. */
-export async function mapBuild(j: any): Promise<void> {
-  const err = String(j?.stderr ?? "");
-  const unknown = /no registry named (\S+?);/.exec(err);
-  if (!unknown && !err.includes("no registry is configured")) return;
-  const registries = await registryNames();
-  throw new Mapped(JSON.stringify(unknown ? { error: "unknown_registry", registry: unknown[1], registries } : { error: "no_registry", hint: "connect one in the console under Connectors", registries }));
-}
 
 /** What the tool server says stands between exec and the world (`fence` in `GET /tools`). */
 export type PodFence = { capsule?: string; network?: string };
@@ -69,7 +49,6 @@ export const retryDelays = [2000, 4000, 8000, 16000];
 const NOTIFY: Notify[] = ["never", "on_failure", "always"];
 
 class NotReady extends Error {}
-class Mapped extends Error {} // an answer already shaped for the model: not wrapped with the tool name
 
 /** How long the tool will wait, as the pod reads it: `soft_ms` (the hand-off point), else `timeout_ms`, else the aliases
  * (`max_wait_ms` in ms, `timeout_s` and `timeout` in seconds), else the default. The client waits this plus a margin, never less. */
@@ -150,10 +129,9 @@ export async function podTools(ws: string, o: { ensure?: typeof ensureRunning } 
       if (NOTIFY.includes(n)) notify = n;
       args = rest;
     }
-    // exec and a build promote to a process at `soft_ms` (25 s, crates/ide SOFT_MS) rather than running to the end.
-    const timeout = name === "exec" || name === "container_build" ? waitMs(args, 25_000) + 15_000
-      : name === "process_wait" ? waitMs(args, 20_000) + 15_000
-      : name === "container_push" ? 180_000 : 60_000;
+    // exec promotes to a process at `soft_ms` (25 s, crates/ide SOFT_MS) rather than running to the end.
+    const timeout = name === "exec" ? waitMs(args, 25_000) + 15_000
+      : name === "process_wait" ? waitMs(args, 20_000) + 15_000 : 60_000;
     try {
       let res: Response | undefined;
       const id = await canonical(ws);
@@ -186,11 +164,9 @@ export async function podTools(ws: string, o: { ensure?: typeof ensureRunning } 
       }
       const text = await res!.text();
       if (res!.ok) {
-        let built: any;
         let out: string;
         try {
           const j = JSON.parse(text);
-          built = j;
           // every exec answered with an id (a background process, detached or past its wait) is registered (default on_failure): the watch reports only these, never a plain exec that exited 1
           if (name === "exec" && typeof j?.id === "string") processNotify.set(`${id}/${j.id}`, notify ?? "on_failure");
           if (name === "process_kill" && typeof args?.id === "string") processNotify.set(`${id}/${args.id}`, "never");
@@ -198,7 +174,6 @@ export async function podTools(ws: string, o: { ensure?: typeof ensureRunning } 
         } catch {
           out = text;
         }
-        if (name === "container_build") await mapBuild(built);
         return out;
       }
       let msg = text;
@@ -208,7 +183,6 @@ export async function podTools(ws: string, o: { ensure?: typeof ensureRunning } 
       throw new Error(`${label} ${res!.status}: ${msg}`);
     } catch (e: any) {
       // a failed call throws, so it shows as failed; a command that ran and exited non-zero is a 200 and stays a result
-      if (e instanceof Mapped) throw e;
       if (e instanceof NotReady) throw new Error(`${label}: workspace not ready: ${e.message}`);
       throw e?.message?.startsWith(`${label} `) ? e : new Error(`${label}: ${e?.message ?? e}`);
     } finally {

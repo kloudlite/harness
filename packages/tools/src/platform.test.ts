@@ -603,33 +603,32 @@ test("workspace create sends `device` to make a device workspace, and fork with 
   expect(calls.at(-1)).toMatchObject({ url: "/v1/workspaces/w1/clone", body: { name: "d3", snapshot: "dsnap-1" } });
 });
 
-test("create and fork take the size for the job (`cpu`, `memory_gb`) and send it on every route; a snapshot carries none", async () => {
+test("create and fork take the size class for the job (`class`) and send it on every route; a snapshot carries none", async () => {
   const t = platformTools("main");
   routes["POST /v1/workspaces"] = json({}, 202);
   routes["POST /v1/workspaces/w1/clone"] = json({}, 202);
   routes["POST /v1/workspaces/restore"] = json({}, 202);
-  await tool(t, "workspace_create").run({ name: "big", cpu: 8, memory_gb: 16 });
-  expect(calls.at(-1)).toMatchObject({ url: "/v1/workspaces", body: { name: "big", cpu: 8, memory_gb: 16 } });
+  await tool(t, "workspace_create").run({ name: "big", class: "L" });
+  expect(calls.at(-1)).toMatchObject({ url: "/v1/workspaces", body: { name: "big", class: "L" } });
   process.env.KD_NETGROUP = "s1";
   routes["POST /v1/netgroups/s1/workspaces"] = json({}, 202);
-  await tool(t, "workspace_create").run({ name: "inNetgroup", cpu: 2 });
-  expect(calls.at(-1)).toMatchObject({ url: "/v1/netgroups/s1/workspaces", body: { name: "inNetgroup", cpu: 2 } });
+  await tool(t, "workspace_create").run({ name: "inNetgroup", class: "M" });
+  expect(calls.at(-1)).toMatchObject({ url: "/v1/netgroups/s1/workspaces", body: { name: "inNetgroup", class: "M" } });
   delete process.env.KD_NETGROUP;
-  await tool(t, "workspace_fork").run({ name: "c", source: "w1", cpu: 8, memory_gb: 16 });
-  expect(calls.at(-1)).toMatchObject({ url: "/v1/workspaces/w1/clone", body: { name: "c", cpu: 8, memory_gb: 16 } });
-  await tool(t, "workspace_fork").run({ name: "d", snapshot_id: "pg@base", memory_gb: 4 });
-  expect(calls.at(-1)).toMatchObject({ url: "/v1/workspaces/restore", body: { name: "d", snapshot_id: "pg@base", memory_gb: 4 } });
-  // no size given: none sent, and the API answers the default slot
+  await tool(t, "workspace_fork").run({ name: "c", source: "w1", class: "L" });
+  expect(calls.at(-1)).toMatchObject({ url: "/v1/workspaces/w1/clone", body: { name: "c", class: "L" } });
+  await tool(t, "workspace_fork").run({ name: "d", snapshot_id: "pg@base", class: "M" });
+  expect(calls.at(-1)).toMatchObject({ url: "/v1/workspaces/restore", body: { name: "d", snapshot_id: "pg@base", class: "M" } });
+  // no class given: none sent, and the API answers the default
   await tool(t, "workspace_fork").run({ name: "e", snapshot_id: "pg@base" });
   expect(calls.at(-1)!.body).toEqual({ name: "e", snapshot_id: "pg@base" });
   const ws = tool(t, "workspace");
   const props = (ws.inputSchema as any).properties;
-  for (const k of ["cpu", "memory_gb"]) {
-    expect(props[k].description).toContain("the size for this job; default 4 CPU / 8 GB; a snapshot carries no size");
-    expect(props[k].description).toMatch(/\(create, fork\)/);
-  }
-  expect(ws.description).toContain("A snapshot carries no size");
-  expect(ws.description).not.toContain("keeps the size");
+  expect(props.cpu).toBeUndefined();
+  expect(props.memory_gb).toBeUndefined();
+  expect(props.class.enum).toEqual(["M", "L"]);
+  expect(props.class.description).toMatch(/default M; a snapshot carries no size \(create, fork\)/);
+  expect(ws.description).toContain("a snapshot carries no size");
 });
 
 test("fork: `source` forks a live workspace or environment, `snapshot_id` a storage commit, exactly one of them", async () => {
@@ -884,18 +883,18 @@ test("stop answers the POST body; wait polls until stopped", async () => {
 
 test("workspace resize patches the size it is given and answers the API's verdict", async () => {
   const t = tool(platformTools("main"), "workspace");
-  routes["PATCH /v1/workspaces/w1"] = json({ id: "w1", cpu: 8, memory_gb: 8, restart_required: { ready: true, reason: "Resized" }, resize: { applies: "at_restart" } });
-  const out = JSON.parse(await t.run({ action: "resize", workspace: "w1", cpu: 8 }));
+  routes["PATCH /v1/workspaces/w1"] = json({ id: "w1", class: "L", restart_required: { ready: true, reason: "Resized" }, resize: { applies: "at_restart" } });
+  const out = JSON.parse(await t.run({ action: "resize", workspace: "w1", class: "L" }));
   expect(out.resize.applies).toBe("at_restart");
   expect(out.restart_required.reason).toBe("Resized");
-  // the description says a sandboxed workspace takes its size at the next restart
+  // the description says a running workspace takes its class at the next restart
   const desc = tool(platformTools("main"), "workspace").description;
   expect(desc).toContain("until its next `restart`");
   expect(desc).toContain("at_restart");
   expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["PATCH /v1/workspaces/w1"]);
-  expect(calls[0].body).toEqual({ cpu: 8 });
+  expect(calls[0].body).toEqual({ class: "L" });
   // nothing to change is refused before any call
-  await expect(t.run({ action: "resize", workspace: "w1" })).rejects.toThrow(/give `cpu`/);
+  await expect(t.run({ action: "resize", workspace: "w1" })).rejects.toThrow(/give `class`/);
   expect(calls).toHaveLength(1);
   // the workspace's own slice has no resize
   const actionsOf = (k: "main" | "workspace") => (tool(platformTools(k, "w1"), "workspace").inputSchema as any).properties.action.enum;

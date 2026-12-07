@@ -214,10 +214,8 @@ const WAITING = {
 };
 const MINE = { type: "boolean", description: "Your own secret in the team `owner` (any active member), not the team's shared one." };
 const TTL = { type: "integer", description: "Seconds of unused time before it is deleted, 600 to 2592000." };
-const RESIZE_CPU = { type: "integer", description: "Cores of cpu limit, 1 to 8 (a new workspace has 4); the request is an eighth of it. Omit to keep the cpu." };
-const RESIZE_MEM = { type: "integer", description: "GB of memory limit, 1 to 32 (a new workspace has 8); the request is a quarter of it. Omit to keep the memory." };
-const NEW_CPU = { type: "integer", description: "Cores of cpu limit, 1 to 8: the size for this job; default 4 CPU / 8 GB; a snapshot carries no size." };
-const NEW_MEM = { type: "integer", description: "GB of memory limit, 1 to 32: the size for this job; default 4 CPU / 8 GB; a snapshot carries no size." };
+const NEW_CLASS = { type: "string", enum: ["M", "L"], description: "The size class: M (2 CPU / 4 GB) or L (4 CPU / 8 GB); default M; a snapshot carries no size." };
+const RESIZE_CLASS = { type: "string", enum: ["M", "L"], description: "the new class, taken at the next restart of a running workspace." };
 const CLEAR = { type: "boolean", description: "`ttl` only: remove the limit instead of setting `ttl_secs`." };
 const NG_CLEAR = { type: "boolean", description: "`ttl`: remove the limit instead of setting `ttl_secs`. `idle`: follow the region's idle window again instead of setting `idle_secs`." };
 const IDLE = { type: "integer", description: "Seconds of unused time before the netgroup's members idle-stop together, 60 to 1800, in place of the region's 30 minutes. A short window suits an idle test." };
@@ -562,7 +560,7 @@ export function platformTools(kind: "main" | "workspace" | "all", wsId?: string,
     catch (e) { return JSON.stringify({ snapshot, note: `saved; the workspace was not re-read: ${(e as Error).message}` }, null, 2); }
   });
   tools.push(
-    resource("workspace", ws ? "This workspace. Actions: stop (snapshots first), snapshot (`message` required)." : "Workspaces: dev machines with a home volume. Actions: list, get, create (an empty one), fork (a new workspace from a live workspace or a storage commit; a fork never merges back), start, stop, restart, delete (no snapshot by default; it refuses, naming the difference, when packages, image or variables changed since the snapshot the workspace was made from: `save: true` snapshots first, with `tag` to tag it (`tag: \"base\"` makes it the new base), `skip_snapshot: true` drops them; capsules and device workspaces are deleted without a snapshot), wait, ttl, snapshot (`message` required; `tag` to tag it, else it is untagged), resize (`cpu` and/or `memory_gb`, within the owner's quota; a running workspace in a sandbox (gVisor) keeps the cpus and memory it started with until its next `restart`, so the answer says `resize.applies: at_restart` and `restart_required`, which `get` shows until the restart; `restart` applies it; a stopped one starts with it). A snapshot carries no size: create and fork take `cpu` and `memory_gb` for the job (default 4 CPU / 8 GB).",
+    resource("workspace", ws ? "This workspace. Actions: stop (snapshots first), snapshot (`message` required)." : "Workspaces: dev machines with a home volume. Actions: list, get, create (an empty one), fork (a new workspace from a live workspace or a storage commit; a fork never merges back), start, stop, restart, delete (no snapshot by default; it refuses, naming the difference, when packages, image or variables changed since the snapshot the workspace was made from: `save: true` snapshots first, with `tag` to tag it (`tag: \"base\"` makes it the new base), `skip_snapshot: true` drops them; capsules and device workspaces are deleted without a snapshot), wait, ttl, snapshot (`message` required; `tag` to tag it, else it is untagged), resize (`class`, within the owner's quota; a running workspace keeps its class until its next `restart`, so the answer says `resize.applies: at_restart` and `restart_required`, which `get` shows until the restart; `restart` applies it; a stopped one starts with it). A workspace's size is its class: M (2 CPU / 4 GB) or L (4 CPU / 8 GB); create and fork take `class` for the job (default M), and a snapshot carries no size.",
       ws
         ? { ...(noStop ? {} : { stop: stopAct }), snapshot: snapAct }
         : {
@@ -571,18 +569,18 @@ export function platformTools(kind: "main" | "workspace" | "all", wsId?: string,
             // In a netgroup (KD_NETGROUP) a workspace is created THROUGH it, so it is a member and is
             // deleted with it; a delete takes it out with `?delete=true`. The netgroup already names the
             // owner, so `team` is dropped.
-            create: act({ name: S, image: S, packages: SL, team: S, ttl_secs: TTL, cpu: NEW_CPU, memory_gb: NEW_MEM, device: { type: "string", description: "A device id (dev-…, from `kode devices list`): make a device workspace, whose folder is on that machine and whose tools run there. The device must be online and active in this team." }, access: { type: "array", items: { type: "string" }, description: "Device workspaces only: names of extra sandbox access (`xcode`, `user-temp`, `android`, `pty`), defined on the person's own machine (built in, or added with `kode devices access add`). A name the machine does not define keeps the workspace from starting (`AccessUndefined`)." }, ...WAITING }, ["name"], async (a) => {
-              const body = { name: a.name, image: a.image, packages: a.packages, cpu: a.cpu, memory_gb: a.memory_gb, device: a.device, access: a.access };
+            create: act({ name: S, image: S, packages: SL, team: S, ttl_secs: TTL, class: NEW_CLASS, device: { type: "string", description: "A device id (dev-…, from `kode devices list`): make a device workspace, whose folder is on that machine and whose tools run there. The device must be online and active in this team." }, access: { type: "array", items: { type: "string" }, description: "Device workspaces only: names of extra sandbox access (`xcode`, `user-temp`, `android`, `pty`), defined on the person's own machine (built in, or added with `kode devices access add`). A name the machine does not define keeps the workspace from starting (`AccessUndefined`)." }, ...WAITING }, ["name"], async (a) => {
+              const body = { name: a.name, image: a.image, packages: a.packages, class: a.class, device: a.device, access: a.access };
               const ng = process.env.KD_NETGROUP;
               return thenWaitWs(await ttlAfter(a, "/v1/workspaces", ng ? await api("POST", `/v1/netgroups/${seg(ng)}/workspaces`, strip(body)) : await api("POST", "/v1/workspaces", strip({ team: a.team, ...body }))), a);
             }),
             // A fork is a NEW workspace: from a live one (`source`, a copy of its home as it is now that
             // joins this netgroup) or from a storage commit (`snapshot_id`). It never merges back: its work
             // leaves through git, its environment through a snapshot onto a branch of its own.
-            fork: act({ name: S, source: { type: "string", description: "A workspace (id or name) to fork live: the new one starts from its home as it is now and shares its volume. Give this or `snapshot_id`." }, snapshot_id: { type: "string", description: `A storage commit to fork from: ${SNAP_REF}. Give this or \`source\`.` }, task: { type: "string", description: "With `source`: what the fork is for (at most 200 characters)." }, snapshot: { type: "string", description: "With `source` a device workspace: the id (dsnap-…) of the snapshot of it to fork." }, team: S, image: S, packages: SL, ttl_secs: TTL, cpu: NEW_CPU, memory_gb: NEW_MEM, ...WAITING }, ["name"], async (a) => {
+            fork: act({ name: S, source: { type: "string", description: "A workspace (id or name) to fork live: the new one starts from its home as it is now and shares its volume. Give this or `snapshot_id`." }, snapshot_id: { type: "string", description: `A storage commit to fork from: ${SNAP_REF}. Give this or \`source\`.` }, task: { type: "string", description: "With `source`: what the fork is for (at most 200 characters)." }, snapshot: { type: "string", description: "With `source` a device workspace: the id (dsnap-…) of the snapshot of it to fork." }, team: S, image: S, packages: SL, ttl_secs: TTL, class: NEW_CLASS, ...WAITING }, ["name"], async (a) => {
               if (!a.source === !a.snapshot_id) throw new Error("fork takes one of `source` (a workspace to fork live) or `snapshot_id` (a storage commit such as `shop@base`)");
-              if (a.source) return thenWaitWs(await ttlAfter(a, "/v1/workspaces", await api("POST", `/v1/workspaces/${seg(a.source)}/clone`, strip({ name: a.name, task: a.task, snapshot: a.snapshot, cpu: a.cpu, memory_gb: a.memory_gb }))), a);
-              return thenWaitWs(await api("POST", "/v1/workspaces/restore", strip({ name: a.name, snapshot_id: a.snapshot_id, team: a.team, image: a.image, packages: a.packages, ttl_secs: a.ttl_secs, cpu: a.cpu, memory_gb: a.memory_gb })), a);
+              if (a.source) return thenWaitWs(await ttlAfter(a, "/v1/workspaces", await api("POST", `/v1/workspaces/${seg(a.source)}/clone`, strip({ name: a.name, task: a.task, snapshot: a.snapshot, class: a.class }))), a);
+              return thenWaitWs(await api("POST", "/v1/workspaces/restore", strip({ name: a.name, snapshot_id: a.snapshot_id, team: a.team, image: a.image, packages: a.packages, ttl_secs: a.ttl_secs, class: a.class })), a);
             }),
             start: mact(WAITING, [], async (a) => thenWaitWs(await api("POST", `/v1/workspaces/${seg(a.workspace)}/start`), a, { ws: a.workspace, reread: true })),
             stop: mact(WAITING, [], async (a) => thenWaitWs(await api("POST", `/v1/workspaces/${seg(a.workspace)}/stop`), a, { stopped: true, ws: a.workspace })),
@@ -618,9 +616,9 @@ export function platformTools(kind: "main" | "workspace" | "all", wsId?: string,
             wait: mact({ timeout_ms: TIMEOUT }, [], async (a) => pollUntil(() => api("GET", `/v1/workspaces/${seg(a.workspace)}`), wsAny, timeoutMs(a), tickMs)),
             ttl: mact({ ttl_secs: TTL, clear: CLEAR }, [], async (a) => { const b = ttlBody(a); return typeof b === "string" ? b : (await api("PUT", `/v1/workspaces/${seg(a.workspace)}/ttl`, b), api("GET", `/v1/workspaces/${seg(a.workspace)}`)); }),
             snapshot: snapAct,
-            resize: mact({ cpu: RESIZE_CPU, memory_gb: RESIZE_MEM }, [], async (a) => {
-              if (a.cpu === undefined && a.memory_gb === undefined) return "error: give `cpu` (cores) and/or `memory_gb` (GB); nothing was changed";
-              return api("PATCH", `/v1/workspaces/${seg(a.workspace)}`, strip({ cpu: a.cpu, memory_gb: a.memory_gb }));
+            resize: mact({ class: RESIZE_CLASS }, [], async (a) => {
+              if (a.class === undefined) return "error: give `class` (M or L); nothing was changed";
+              return api("PATCH", `/v1/workspaces/${seg(a.workspace)}`, { class: a.class });
             }),
           }),
   );
